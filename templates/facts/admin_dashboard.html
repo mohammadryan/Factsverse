@@ -1,0 +1,152 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ meta_title|default:"Admin Command Center | FACTVERSE" }}</title>
+  <link rel="stylesheet" href="{% static 'css/factverse.css' %}" />
+  <style>
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .admin-table th, .admin-table td { text-align: left; padding: 0.75rem 0.65rem; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+    .admin-table th { color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    .admin-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; }
+    .admin-textarea { min-height: 90px; resize: vertical; }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">FV</span>
+        <span>
+          <span class="brand-title">FACTVERSE ADMIN</span>
+          <span class="brand-sub">Editorial Verification &amp; Feed Telemetry</span>
+        </span>
+      </a>
+      <div class="nav-actions">
+        <a href="/" class="btn btn-ghost btn-sm">← Back to Site</a>
+        <button id="admin-logout-btn" class="btn btn-ghost btn-sm" type="button">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding: 2rem 0 4rem;">
+    <!-- Login View -->
+    <section id="admin-login-view" class="glass-card" style="max-width:440px;margin:3rem auto;padding:2rem;display:{% if is_authenticated %}none{% else %}block{% endif %};">
+      <div class="section-eyebrow">Protected Access</div>
+      <h1 style="font-family:var(--font-display);margin:0.25rem 0 0.75rem;">Admin Sign In</h1>
+      <p style="color:var(--text-secondary);font-size:0.9rem;margin:0 0 1.25rem;">
+        Authenticate using the configured <code>FACTVERSE_ADMIN_USERNAME</code> and <code>FACTVERSE_ADMIN_PASSWORD</code> environment credentials.
+      </p>
+      <form id="admin-login-form" style="display:flex;flex-direction:column;gap:0.85rem;">
+        <input id="admin-username" class="search-input" type="text" placeholder="Admin username" autocomplete="username" required />
+        <input id="admin-password" class="search-input" type="password" placeholder="Admin password" autocomplete="current-password" required />
+        <button class="btn btn-primary" type="submit">Unlock Command Center</button>
+      </form>
+    </section>
+
+    <!-- Authenticated Dashboard -->
+    <section id="admin-app-view" style="display:{% if is_authenticated %}block{% else %}none{% endif %};">
+      <div class="section-header">
+        <div>
+          <div class="section-eyebrow">Live Operations</div>
+          <h1 class="section-title">Knowledge Verification &amp; Sync Monitor</h1>
+        </div>
+        <button id="admin-force-refresh-btn" class="btn btn-surprise btn-sm" type="button">
+          ↻ Force Live Refresh
+        </button>
+      </div>
+
+      <div id="admin-stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:2rem;"></div>
+
+      <!-- Add / Edit Fact Form -->
+      <div class="glass-card" style="padding:1.5rem;margin-bottom:2rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h2 id="admin-form-title" style="font-family:var(--font-display);margin:0;font-size:1.25rem;">Add Verified Fact</h2>
+          <button id="admin-cancel-edit-btn" class="btn btn-ghost btn-sm" type="button" style="display:none;">Cancel Edit</button>
+        </div>
+        <form id="admin-fact-form" style="display:flex;flex-direction:column;gap:0.85rem;">
+          <div class="admin-form-grid">
+            <select id="admin-fact-category" class="filter-select" style="width:100%;" required></select>
+            <select id="admin-fact-certainty" class="filter-select" style="width:100%;" required>
+              <option value="established_fact">Established Scientific Fact</option>
+              <option value="scientific_theory">Scientific Theory / Hypothesis</option>
+              <option value="historical_interpretation">Historical Record &amp; Interpretation</option>
+              <option value="unexplained_phenomenon">Unexplained Phenomenon</option>
+            </select>
+            <input id="admin-fact-obscurity" class="search-input" type="number" min="1" max="100" value="85" placeholder="Obscurity (1-100)" required />
+          </div>
+          <input id="admin-fact-headline" class="search-input" type="text" placeholder="Catchy, accurate headline" required />
+          <textarea id="admin-fact-text" class="search-input admin-textarea" placeholder="Core surprising fact statement" required></textarea>
+          <textarea id="admin-fact-explanation" class="search-input admin-textarea" placeholder="Detailed scientific or historical explanation" required></textarea>
+          <div class="admin-form-grid">
+            <input id="admin-fact-source-name" class="search-input" type="text" placeholder="Authoritative source name (e.g., NASA, NOAA)" required />
+            <input id="admin-fact-source-url" class="search-input" type="url" placeholder="https://..." required />
+          </div>
+          <div>
+            <button class="btn btn-primary btn-sm" type="submit">Save &amp; Validate Fact</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Review & Manage Facts -->
+      <div class="glass-card" style="padding:1.5rem;margin-bottom:2rem;">
+        <div class="explorer-toolbar" style="margin-bottom:1rem;">
+          <input id="admin-search-input" class="search-input" type="search" placeholder="Filter stored facts..." style="flex:1;" />
+          <select id="admin-status-filter" class="filter-select">
+            <option value="all">All Statuses</option>
+            <option value="approved">Approved</option>
+            <option value="pending_review">Pending Review</option>
+            <option value="flagged">Flagged</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Headline &amp; Source</th>
+                <th>Status</th>
+                <th>Certainty</th>
+                <th>Engagement</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-facts-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Categories -->
+      <div class="glass-card" style="padding:1.5rem;margin-bottom:2rem;">
+        <h2 style="font-family:var(--font-display);margin:0 0 1rem;font-size:1.25rem;">Manage Categories</h2>
+        <div id="admin-categories-list" style="display:grid;gap:0.75rem;"></div>
+      </div>
+
+      <!-- Content Refresh Logs -->
+      <div class="glass-card" style="padding:1.5rem;">
+        <h2 style="font-family:var(--font-display);margin:0 0 1rem;font-size:1.25rem;">Content Refresh &amp; Error Logs</h2>
+        <div style="overflow-x:auto;">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Started</th>
+                <th>Status</th>
+                <th>Trigger</th>
+                <th>Providers</th>
+                <th>Results</th>
+                <th>Errors</th>
+              </tr>
+            </thead>
+            <tbody id="admin-logs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="admin-toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="{% static 'js/admin.js' %}"></script>
+</body>
+</html>

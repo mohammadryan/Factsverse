@@ -1,0 +1,6 @@
+Django>=6.0,<6.1
+tzdata>=2025.1
+# Optional for PostgreSQL production deployments:
+# psycopg[binary]>=3.2
+# gunicorn>=23.0
+# whitenoise>=6.8
